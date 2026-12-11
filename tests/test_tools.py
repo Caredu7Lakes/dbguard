@@ -114,6 +114,27 @@ def test_sql_scripts_run_inside_engine_image(runner, tmp_path):
     assert "S3cret_pw" not in call.args
 
 
+
+def test_sql_scripts_phase_b_skips_files_identical_to_base(runner, tmp_path):
+    root, base = tmp_path / "pr", tmp_path / "base"
+    for d in (root / "m", base / "m"):
+        d.mkdir(parents=True)
+    (base / "m" / "000_base.sql").write_text("CREATE TABLE admin(id int);")  # nao idempotente
+    (root / "m" / "000_base.sql").write_text("CREATE TABLE admin(id int);")
+    (base / "m" / "001_alt.sql").write_text("SELECT 1;")
+    (root / "m" / "001_alt.sql").write_text("SELECT 2;")  # alterado no PR
+    (root / "m" / "002_novo.sql").write_text("SELECT 3;")  # novo no PR
+    apply_step(step("sql-scripts", path="m"), ephemeral(), runner, root, "15", base_root=base)
+    assert [c.args[-1] for c in runner.calls] == ["/work/m/001_alt.sql", "/work/m/002_novo.sql"]
+
+
+def test_sql_scripts_without_base_applies_everything(runner, tmp_path):
+    (tmp_path / "m").mkdir()
+    for name in ("000_a.sql", "001_b.sql"):
+        (tmp_path / "m" / name).write_text("SELECT 1;")
+    apply_step(step("sql-scripts", path="m"), ephemeral(), runner, tmp_path, "15", base_root=None)
+    assert [c.args[-1] for c in runner.calls] == ["/work/m/000_a.sql", "/work/m/001_b.sql"]
+
 def test_missing_url_template_is_explicit(tmp_path):
     s = make_step(
         load_catalog({"x": {"engines": ["postgres"], "runtime": "host", "command": ["x", "{url}"]}}),
