@@ -12,9 +12,9 @@ permissions:
 
 jobs:
   dbguard:
-    uses: Caredu7Lakes/dbguard/.github/workflows/db-pr.yml@v0.2.1
+    uses: Caredu7Lakes/dbguard/.github/workflows/db-pr.yml@v0.2.2
     with:
       config: dbguard.yml
-      dbguard-ref: v0.2.1
+      dbguard-ref: v0.2.2
       codeql-languages: python
     secrets: inherit

@@ -114,10 +114,7 @@ def ensure_package(step: Step, runner: Runner) -> str | None:
     """Traz o pacote da ferramenta. Devolve o caminho do binario (runtime host)."""
     tool = step.tool
     if tool.runtime == "docker":
-        image = step.image or tool.image
-        present = runner.run(["docker", "image", "inspect", image], check=False, capture=True)
-        if present.returncode != 0:
-            runner.run(["docker", "pull", image])
+        runner.ensure_image(step.image or tool.image)
         return None
     if tool.runtime == "host" and tool.binary:
         found = resolve_binary(runner, tool.binary)

@@ -99,6 +99,10 @@ Decisoes tecnicas:
      workflow (em repositorio privado, environments exigem GitHub Pro, Team ou Enterprise).
 4. Torne os jobs `lint` e `verify` obrigatorios na protecao da branch `main`.
 
+Imagens Docker sao baixadas antes do uso com ate 4 tentativas (pausas de 5, 15 e 30 s),
+para que falhas passageiras do registro (ex.: 500/504 em auth.docker.io) nao derrubem o
+pipeline; erros permanentes (imagem ou tag inexistente) falham na hora.
+
 Limitacoes conhecidas: DML dentro de blocos `DO`, funcoes ou procedures nao aparece no
 log de comandos de nivel superior (o comando e listado como "nao estruturado", sem
 bloquear); riscos que dependem de dados (ex.: SET NOT NULL) sao avisos, porque o banco

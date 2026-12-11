@@ -4,7 +4,6 @@ import pytest
 from dbguard.catalog import load_catalog
 from dbguard.config import make_step
 from dbguard.engines import Connection, Target, target_from_url
-from dbguard.runner import Result
 from dbguard.tools import ToolError, apply_step, ensure_package, render_context, sql_files
 
 CATALOG = load_catalog()
@@ -53,11 +52,9 @@ def test_alembic_url_template_override_and_host_view(tmp_path):
 
 
 def test_docker_step_passes_secrets_by_env_name_only(runner, tmp_path):
-    runner.on(lambda a: a[:3] == ["docker", "image", "inspect"], Result(1))
     apply_step(step("liquibase", engine="mysql"), ephemeral("mysql", 3306), runner, tmp_path, None)
-    pull = runner.calls[1].args
-    assert pull == ["docker", "pull", "liquibase/liquibase:4.33"]
-    run = runner.calls[2]
+    assert runner.images == ["liquibase/liquibase:4.33"]  # garantida antes do run (com novas tentativas)
+    run = runner.calls[0]
     assert run.args[:5] == ["docker", "run", "--rm", "--network", "dbguard-net"]
     assert ["-e", "INSTALL_MYSQL"] == run.args[run.args.index("INSTALL_MYSQL") - 1 : run.args.index("INSTALL_MYSQL") + 1]
     assert run.env["INSTALL_MYSQL"] == "true"
@@ -108,6 +105,7 @@ def test_sql_scripts_run_inside_engine_image(runner, tmp_path):
     (base / "000_init.sql").write_text("CREATE TABLE t(id int);")
     apply_step(step("sql-scripts", path="m"), ephemeral(), runner, tmp_path, "15")
     call = runner.calls[0]
+    assert runner.images == ["postgres:15"]
     assert "postgres:15" in call.args
     assert call.args[-2:] == ["-f", "/work/m/000_init.sql"]
     assert call.env["PGPASSWORD"] == "S3cret_pw"

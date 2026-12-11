@@ -17,6 +17,7 @@ def test_postgres_start_builds_target(runner):
     assert ["docker", "network", "create", NETWORK] in cmds
     run = next(c for c in cmds if c[:3] == ["docker", "run", "-d"])
     assert "postgres:15" in run and "127.0.0.1::5432" in run
+    assert runner.images == ["postgres:15"]  # imagem garantida (pull com novas tentativas) antes do run
     assert target.host_view.port == 55432
     assert target.docker_view.host == "dbguard-db" and target.docker_view.network == NETWORK
     assert target.ephemeral
