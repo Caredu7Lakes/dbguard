@@ -89,3 +89,41 @@ def test_e2e_build_repo_creates_base_and_pr_branches(tmp_path):
         ["git", "ls-tree", "-r", "--name-only", "main"], cwd=tmp_path, capture_output=True, text=True, check=True
     ).stdout.split()
     assert "sql/V2__pr.sql" not in files_on_main and "dbguard.yml" in files_on_main
+
+
+# majors que ainda rodam em Node 20 (depreciado pelo GitHub) -> nao podem voltar
+NODE20_MAJORS = (
+    "actions/checkout@v4", "actions/setup-python@v5", "actions/upload-artifact@v4",
+    "actions/download-artifact@v4", "github/codeql-action/init@v3", "github/codeql-action/analyze@v3",
+)
+
+
+@pytest.mark.parametrize("path", sorted((ROOT / ".github" / "workflows").glob("*.yml")), ids=lambda p: p.name)
+def test_no_node20_action_majors(path):
+    text = path.read_text(encoding="utf-8")
+    assert not [ref for ref in NODE20_MAJORS if ref in text]
+
+
+def test_artifact_majors_are_compatible_pair():
+    text = (ROOT / ".github" / "workflows" / "db-pr.yml").read_text(encoding="utf-8")
+    # download v8 deixou de descompactar; o par v6/v7 mantem o comportamento do v4
+    assert "actions/upload-artifact@v6" in text and "actions/download-artifact@v7" in text
+
+
+def test_e2e_repo_is_world_readable_like_a_real_checkout(monkeypatch, tmp_path):
+    import os
+    import stat
+    import subprocess
+
+    e2e = _e2e()
+    seen = {}
+
+    def fake_run(args, cwd=None, **kwargs):
+        seen["mode"] = stat.S_IMODE(os.stat(cwd).st_mode)
+        return subprocess.CompletedProcess(args, 3)
+
+    monkeypatch.setattr(e2e.subprocess, "run", fake_run)
+    monkeypatch.setattr(e2e, "build_repo", lambda engine, tool, root: None)
+    assert e2e.main(["--engine", "sqlserver", "--tool", "sql-scripts"]) == 1
+    if os.name == "posix":
+        assert seen["mode"] & 0o005 == 0o005

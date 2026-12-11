@@ -1,6 +1,7 @@
 # Exemplo: projeto Postgres com scripts SQL versionados seguidos de Alembic.
 engine: postgres          # postgres | mysql | sqlserver
 engine_version: "16"      # tag da imagem do motor; use a mesma major (ou maior) da producao
+# engine_image: pgvector/pgvector:pg16   # opcional: imagem derivada da oficial (pgvector, PostGIS...)
 
 migrations:               # passos aplicados em ordem
   - tool: sql-scripts

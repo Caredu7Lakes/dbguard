@@ -44,6 +44,7 @@ class Config:
     root: Path
     engine: str
     engine_version: str | None
+    engine_image: str | None
     steps: tuple[Step, ...]
     catalog: dict[str, ToolSpec]
     tests: TestsConfig | None = None
@@ -134,10 +135,14 @@ def parse_config(data: dict, root: Path) -> Config:
     drift = data.get("drift") or {}
     review = data.get("review") or {}
     version = data.get("engine_version")
+    image = data.get("engine_image")
+    if image is not None and (not isinstance(image, str) or not image.strip() or any(c.isspace() for c in image)):
+        raise ConfigError("engine_image deve ser uma referencia de imagem Docker, ex. pgvector/pgvector:pg16")
     return Config(
         root=root,
         engine=engine,
         engine_version=str(version) if version is not None else None,
+        engine_image=image,
         steps=steps,
         catalog=catalog,
         tests=tests,

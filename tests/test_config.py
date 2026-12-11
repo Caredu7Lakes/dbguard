@@ -129,3 +129,12 @@ def test_atlas_uses_pinned_community_edition_image():
     assert atlas.image.startswith("arigaio/atlas:") and atlas.image.endswith("-community")
     assert "latest" not in atlas.image
     assert set(atlas.engines) == {"postgres", "mysql"}  # Community nao tem driver SQL Server
+
+
+def test_engine_image_is_optional_and_validated():
+    assert parse_config(MOSHE_LIKE, Path("/repo")).engine_image is None
+    cfg = parse_config({**MOSHE_LIKE, "engine_image": "pgvector/pgvector:pg15"}, Path("/repo"))
+    assert cfg.engine_image == "pgvector/pgvector:pg15"
+    for bad in ("", "pgvector pg15", 15):
+        with pytest.raises(ConfigError, match="engine_image"):
+            parse_config({**MOSHE_LIKE, "engine_image": bad}, Path("/repo"))

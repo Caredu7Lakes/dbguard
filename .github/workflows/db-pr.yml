@@ -33,10 +33,10 @@ jobs:
     name: Efeito das migracoes (banco efemero)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ inputs.python-version }}
       - name: Instala o dbguard
@@ -48,7 +48,7 @@ jobs:
         run: test -f lint.md && cat lint.md >> "$GITHUB_STEP_SUMMARY" || true
       - name: Guarda o relatorio para a revisao
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: dbguard-lint
           path: lint.md
@@ -58,8 +58,8 @@ jobs:
     name: Migracoes em banco efemero + testes
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ inputs.python-version }}
       - name: Instala o dbguard
@@ -71,7 +71,7 @@ jobs:
     name: Varredura de segredos (gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: gitleaks/gitleaks-action@v2
@@ -86,12 +86,12 @@ jobs:
       security-events: write
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: github/codeql-action/init@v3
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
         with:
           languages: ${{ inputs.codeql-languages }}
           queries: security-extended
-      - uses: github/codeql-action/analyze@v3
+      - uses: github/codeql-action/analyze@v4
 
   review:
     name: Revisao por IA (consultiva)
@@ -102,16 +102,16 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ inputs.python-version }}
       - name: Instala o dbguard
         run: pip install "git+https://github.com/${{ inputs.dbguard-repo }}@${{ inputs.dbguard-ref }}"
       - name: Relatorio do lint
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         continue-on-error: true
         with:
           name: dbguard-lint
