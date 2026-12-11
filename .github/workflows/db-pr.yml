@@ -16,7 +16,7 @@ on:
         type: string
         default: Caredu7Lakes/dbguard
       dbguard-ref:
-        description: Tag do dbguard a instalar; use a mesma tag do `uses:` (ex. v0.1.0)
+        description: Tag do dbguard a instalar; use a mesma tag do `uses:` (ex. v0.2.0)
         type: string
         required: true
       codeql-languages:

@@ -1,6 +1,8 @@
 # Workflow reutilizavel: deteccao agendada de drift de schema.
-# O chamador agenda (cron) e passa `secrets: inherit`. A URL do banco vem do
-# segredo DBGUARD_TARGET_URL do environment informado.
+# O chamador agenda (cron) e passa `secrets: inherit`. A URL do banco vem do segredo
+# DBGUARD_TARGET_URL: do repositorio (padrao, funciona em qualquer plano do GitHub) ou
+# do environment informado em `environment` (em repositorio privado, environments
+# exigem GitHub Pro, Team ou Enterprise).
 name: dbguard-drift
 
 on:
@@ -10,9 +12,9 @@ on:
         type: string
         default: dbguard.yml
       environment:
-        description: Environment do GitHub que guarda o segredo DBGUARD_TARGET_URL
+        description: Environment com o segredo DBGUARD_TARGET_URL; vazio usa o segredo do repositorio
         type: string
-        default: production
+        default: ""
       python-version:
         type: string
         default: "3.12"
@@ -20,30 +22,36 @@ on:
         type: string
         default: Caredu7Lakes/dbguard
       dbguard-ref:
-        description: Tag do dbguard a instalar; use a mesma tag do `uses:` (ex. v0.1.0)
+        description: Tag do dbguard a instalar; use a mesma tag do `uses:` (ex. v0.2.0)
         type: string
         required: true
 
+# Dois jobs com os mesmos passos (ancora YAML) e condicoes complementares: um deles
+# roda e o outro aparece como ignorado. `environment` so existe no segundo.
 jobs:
   drift:
     name: Drift de schema
+    if: inputs.environment == ''
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}
-    permissions:
+    permissions: &permissions
       contents: read
       issues: write
-    steps:
+    steps: &steps
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ inputs.python-version }}
       - name: Instala o dbguard
         run: pip install "git+https://github.com/${{ inputs.dbguard-repo }}@${{ inputs.dbguard-ref }}"
-      - name: Compara producao com as migracoes
+      - name: Compara o banco com as migracoes
         id: drift
         env:
           DBGUARD_TARGET_URL: ${{ secrets.DBGUARD_TARGET_URL }}
         run: |
+          if [ -z "$DBGUARD_TARGET_URL" ]; then
+            echo "::error::segredo DBGUARD_TARGET_URL ausente (repositorio ou environment)"
+            exit 2
+          fi
           set +e
           dbguard -c "${{ inputs.config }}" drift --report drift.md
           code=$?
@@ -54,12 +62,20 @@ jobs:
         if: steps.drift.outputs.code == '1'
         env:
           GH_TOKEN: ${{ github.token }}
+          TITULO: dbguard - drift de schema${{ inputs.environment != '' && format(' em {0}', inputs.environment) || '' }}
         run: |
-          title="dbguard: drift de schema em ${{ inputs.environment }}"
-          num=$(gh issue list --state open --search "\"$title\" in:title" --json number -q '.[0].number')
+          num=$(gh issue list --state open --search "\"$TITULO\" in:title" --json number -q '.[0].number')
           if [ -n "$num" ]; then
             gh issue comment "$num" --body-file drift.md
           else
-            gh issue create --title "$title" --body-file drift.md
+            gh issue create --title "$TITULO" --body-file drift.md
           fi
           exit 1
+
+  drift-env:
+    name: Drift de schema (environment)
+    if: inputs.environment != ''
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions: *permissions
+    steps: *steps

@@ -89,12 +89,14 @@ Decisoes tecnicas:
 
 1. Crie `dbguard.yml` na raiz (veja `examples/dbguard.yml`).
 2. Copie `examples/caller-pr.yml` e `examples/caller-drift.yml` para `.github/workflows/`.
-   O input `dbguard-ref` e obrigatorio e deve ser a mesma tag do `uses:` (ex.: `v0.1.0`):
+   O input `dbguard-ref` e obrigatorio e deve ser a mesma tag do `uses:` (ex.: `v0.2.0`):
    assim o codigo instalado e o mesmo que voce fixou, nunca o `main` em movimento.
 3. Segredos no repositorio do projeto:
    - Revisao por IA: `DBGUARD_LLM_BASE_URL`, `DBGUARD_LLM_API_KEY`, `DBGUARD_LLM_MODEL`
      e, para Azure OpenAI com chave, `DBGUARD_LLM_AUTH=api-key`.
-   - Drift: `DBGUARD_TARGET_URL` no environment `production` (usuario somente leitura).
+   - Drift: `DBGUARD_TARGET_URL` (usuario somente leitura) como segredo do repositorio,
+     que funciona em qualquer plano; ou num environment, passando `environment:` no
+     workflow (em repositorio privado, environments exigem GitHub Pro, Team ou Enterprise).
 4. Torne os jobs `lint` e `verify` obrigatorios na protecao da branch `main`.
 
 Limitacoes conhecidas: DML dentro de blocos `DO`, funcoes ou procedures nao aparece no
