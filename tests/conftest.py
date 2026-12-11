@@ -22,9 +22,14 @@ class FakeRunner(Runner):
     calls: list[Call] = field(default_factory=list)
     responses: list[tuple[Callable[[list[str]], bool], Result]] = field(default_factory=list)
     binaries: dict[str, str] = field(default_factory=dict)
+    images: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.verbose = False
+
+    def ensure_image(self, image: str) -> None:
+        # o pull com novas tentativas e testado em test_runner.py; aqui so registra
+        self.images.append(image)
 
     def on(self, predicate: Callable[[list[str]], bool], result: Result) -> None:
         self.responses.append((predicate, result))
