@@ -1,0 +1,20 @@
+# Copie para .github/workflows/db-pr.yml no repositorio do projeto.
+name: db-pr
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+  security-events: write
+
+jobs:
+  dbguard:
+    uses: Caredu7Lakes/dbguard/.github/workflows/db-pr.yml@v0.1.0
+    with:
+      config: dbguard.yml
+      dbguard-ref: v0.1.0
+      codeql-languages: python
+    secrets: inherit

@@ -1,0 +1,41 @@
+# Validacao ponta a ponta com Docker real: o lint por efeito roda contra os bancos
+# efemeros de verdade (Postgres, MySQL, SQL Server) com duas ferramentas de migracao
+# (runtime builtin sql-scripts e Flyway em container). Cada combinacao compara o
+# relatorio com e2e/<motor>/expected.json: qualquer falso positivo ou negativo falha.
+name: e2e
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lint ${{ matrix.engine }} / ${{ matrix.tool }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [postgres, mysql, sqlserver]
+        tool: [sql-scripts, flyway]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instala o dbguard deste commit
+        run: python -m pip install -e .
+      - name: Lint por efeito com Docker real
+        run: python e2e/run.py --engine "${{ matrix.engine }}" --tool "${{ matrix.tool }}"
+      - name: Limpa containers
+        if: always()
+        run: docker rm -f dbguard-db || true

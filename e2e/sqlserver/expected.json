@@ -1,0 +1,10 @@
+{
+  "blocking": [
+    "alter-type:dbo.cliente.idade",
+    "delete-sem-where:dbo.pedido",
+    "drop-column:dbo.cliente.legado",
+    "rename-column:dbo.cliente.nome"
+  ],
+  "warnings": ["alter-type-ampliacao:dbo.cliente.email"],
+  "squawk": false
+}

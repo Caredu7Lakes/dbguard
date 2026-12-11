@@ -1,0 +1,131 @@
+# Workflow reutilizavel: portoes de banco de dados para pull requests.
+# Chamado pelo repositorio do projeto com `uses:` + `secrets: inherit`.
+name: dbguard-pr
+
+on:
+  workflow_call:
+    inputs:
+      config:
+        description: Caminho do dbguard.yml no repositorio chamador
+        type: string
+        default: dbguard.yml
+      python-version:
+        type: string
+        default: "3.12"
+      dbguard-repo:
+        type: string
+        default: Caredu7Lakes/dbguard
+      dbguard-ref:
+        description: Tag do dbguard a instalar; use a mesma tag do `uses:` (ex. v0.1.0)
+        type: string
+        required: true
+      codeql-languages:
+        description: Linguagens para o CodeQL (ex. "python" ou "python,javascript"); vazio desliga
+        type: string
+        default: ""
+      run-review:
+        description: Executa a revisao por IA (precisa dos segredos DBGUARD_LLM_*)
+        type: boolean
+        default: true
+
+jobs:
+  lint:
+    name: Efeito das migracoes (banco efemero)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+      - name: Instala o dbguard
+        run: pip install "git+https://github.com/${{ inputs.dbguard-repo }}@${{ inputs.dbguard-ref }}"
+      - name: Lint por efeito
+        run: dbguard -c "${{ inputs.config }}" lint --base "origin/${{ github.base_ref || github.event.repository.default_branch }}" --report lint.md
+      - name: Resumo
+        if: always()
+        run: test -f lint.md && cat lint.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Guarda o relatorio para a revisao
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbguard-lint
+          path: lint.md
+          if-no-files-found: ignore
+
+  verify:
+    name: Migracoes em banco efemero + testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+      - name: Instala o dbguard
+        run: pip install "git+https://github.com/${{ inputs.dbguard-repo }}@${{ inputs.dbguard-ref }}"
+      - name: Verify
+        run: dbguard -c "${{ inputs.config }}" verify
+
+  secrets-scan:
+    name: Varredura de segredos (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  codeql:
+    name: CodeQL (SQL injection e afins)
+    if: ${{ inputs.codeql-languages != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ inputs.codeql-languages }}
+          queries: security-extended
+      - uses: github/codeql-action/analyze@v3
+
+  review:
+    name: Revisao por IA (consultiva)
+    needs: lint
+    if: ${{ always() && inputs.run-review && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+      - name: Instala o dbguard
+        run: pip install "git+https://github.com/${{ inputs.dbguard-repo }}@${{ inputs.dbguard-ref }}"
+      - name: Relatorio do lint
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: dbguard-lint
+      - name: Revisao
+        env:
+          DBGUARD_LLM_BASE_URL: ${{ secrets.DBGUARD_LLM_BASE_URL }}
+          DBGUARD_LLM_API_KEY: ${{ secrets.DBGUARD_LLM_API_KEY }}
+          DBGUARD_LLM_MODEL: ${{ secrets.DBGUARD_LLM_MODEL }}
+          DBGUARD_LLM_AUTH: ${{ secrets.DBGUARD_LLM_AUTH }}
+        run: dbguard -c "${{ inputs.config }}" review --base "origin/${{ github.base_ref }}" --lint-report lint.md --report review.md
+      - name: Comenta no PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr comment "$PR" --edit-last --body-file review.md \
+            || gh pr comment "$PR" --body-file review.md
