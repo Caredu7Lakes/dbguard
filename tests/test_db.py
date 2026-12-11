@@ -95,3 +95,18 @@ def test_exec_sql_runs_native_client_inside_container(runner, engine, client, se
 def test_read_file(runner):
     runner.on(lambda a: a[-2:] == ["cat", "/tmp/x.csv"], Result(0, "conteudo"))
     assert EphemeralDatabase("postgres", None, runner).read_file("/tmp/x.csv") == "conteudo"
+
+
+def test_sqlserver_client_enables_quoted_identifier(runner):
+    runner.on(lambda a: a[:2] == ["docker", "exec"], Result(0, ""))
+    EphemeralDatabase("sqlserver", None, runner).exec_sql("SELECT 1")
+    assert "-I" in runner.calls[-1].args
+
+
+def test_engine_image_overrides_official_image(runner):
+    _wire(runner)
+    db = EphemeralDatabase("postgres", "16", runner, sleep=lambda _: None, image="pgvector/pgvector:pg16")
+    db.start()
+    run = next(c.args for c in runner.calls if c.args[:3] == ["docker", "run", "-d"])
+    assert "pgvector/pgvector:pg16" in run and "postgres:16" not in run
+    assert "POSTGRES_PASSWORD" in run  # mesma convencao de variaveis da imagem oficial

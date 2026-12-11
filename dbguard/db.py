@@ -33,9 +33,11 @@ class EphemeralDatabase:
         timeout: float = 180.0,
         sleep: Callable[[float], None] = time.sleep,
         server_args: tuple[str, ...] = (),
+        image: str | None = None,
     ) -> None:
         self.spec = get_engine(engine)
-        self.image = image_for(engine, version)
+        # imagem derivada da oficial (ex.: pgvector/pgvector:pg16, postgis/postgis:16-3.5)
+        self.image = image or image_for(engine, version)
         self.runner = runner
         self.name = name
         self.timeout = timeout
@@ -82,7 +84,7 @@ class EphemeralDatabase:
             return ["mysql", "-h", "127.0.0.1", "-u", user, "-N", "-B", "-r", "-e", sql, database]
         return [
             SQLCMD, "-S", "localhost", "-U", user, "-d", database,
-            "-C", "-b", "-y", "0", "-Q", sql,
+            "-C", "-b", "-I", "-y", "0", "-Q", sql,  # -I: metodos XML exigem QUOTED_IDENTIFIER ON
         ]
 
     def _probe_cmd(self) -> list[str]:

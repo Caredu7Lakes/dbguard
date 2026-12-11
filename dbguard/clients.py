@@ -71,6 +71,7 @@ def sqlcmd_args(conn: Connection, *, file: str | None = None, query: str | None 
     args = [
         "-S", f"{conn.host},{conn.port}", "-U", conn.user,
         "-d", conn.database, "-C", "-b",
+        "-I",  # QUOTED_IDENTIFIER ON, como os drivers ODBC/JDBC; o sqlcmd ODBC liga OFF por padrao
     ]
     if file:
         args += ["-i", file]

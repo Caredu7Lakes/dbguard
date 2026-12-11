@@ -132,3 +132,12 @@ def test_step_args_are_appended_and_rendered(tmp_path):
     s = step("flyway", args=["-schemas=app", "-defaultSchema={database}"])
     cmd = render_command(s, render_context(s, ephemeral(), tmp_path))
     assert cmd[-2:] == ["-schemas=app", "-defaultSchema=dbguard"]
+
+
+def test_sqlserver_scripts_run_with_quoted_identifier_on(runner, tmp_path):
+    base = tmp_path / "m"
+    base.mkdir()
+    (base / "001.sql").write_text("SELECT 1;")
+    apply_step(step("sql-scripts", engine="sqlserver", path="m"), ephemeral("sqlserver", 1433), runner, tmp_path, None)
+    call = runner.calls[0]
+    assert "-I" in call.args and call.args[-2:] == ["-i", "/work/m/001.sql"]

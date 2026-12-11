@@ -89,3 +89,22 @@ def test_e2e_build_repo_creates_base_and_pr_branches(tmp_path):
         ["git", "ls-tree", "-r", "--name-only", "main"], cwd=tmp_path, capture_output=True, text=True, check=True
     ).stdout.split()
     assert "sql/V2__pr.sql" not in files_on_main and "dbguard.yml" in files_on_main
+
+
+# majors que ainda rodam em Node 20 (depreciado pelo GitHub) -> nao podem voltar
+NODE20_MAJORS = (
+    "actions/checkout@v4", "actions/setup-python@v5", "actions/upload-artifact@v4",
+    "actions/download-artifact@v4", "github/codeql-action/init@v3", "github/codeql-action/analyze@v3",
+)
+
+
+@pytest.mark.parametrize("path", sorted((ROOT / ".github" / "workflows").glob("*.yml")), ids=lambda p: p.name)
+def test_no_node20_action_majors(path):
+    text = path.read_text(encoding="utf-8")
+    assert not [ref for ref in NODE20_MAJORS if ref in text]
+
+
+def test_artifact_majors_are_compatible_pair():
+    text = (ROOT / ".github" / "workflows" / "db-pr.yml").read_text(encoding="utf-8")
+    # download v8 deixou de descompactar; o par v6/v7 mantem o comportamento do v4
+    assert "actions/upload-artifact@v6" in text and "actions/download-artifact@v7" in text

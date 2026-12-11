@@ -130,7 +130,10 @@ def _adhoc_config(args: argparse.Namespace) -> Config:
     )
     root = base.root if base else Path.cwd().resolve()
     version = args.engine_version or (base.engine_version if base else None)
-    return Config(root=root, engine=engine, engine_version=version, steps=(step,), catalog=catalog)
+    return Config(
+        root=root, engine=engine, engine_version=version, engine_image=None,
+        steps=(step,), catalog=catalog,
+    )
 
 
 def cmd_migrate(args: argparse.Namespace, runner: Runner) -> int:
@@ -141,7 +144,7 @@ def cmd_migrate(args: argparse.Namespace, runner: Runner) -> int:
             raise ConfigError(f"alvo e {target.engine}, mas a config usa {cfg.engine}")
         _apply_all(cfg, target, runner, cfg.steps)
         return EXIT_OK
-    db = EphemeralDatabase(cfg.engine, cfg.engine_version, runner)
+    db = EphemeralDatabase(cfg.engine, cfg.engine_version, runner, image=cfg.engine_image)
     target = db.start()
     try:
         _apply_all(cfg, target, runner, cfg.steps)
@@ -156,7 +159,7 @@ def cmd_migrate(args: argparse.Namespace, runner: Runner) -> int:
 
 def cmd_verify(args: argparse.Namespace, runner: Runner) -> int:
     cfg = load_config(args.config)
-    db = EphemeralDatabase(cfg.engine, cfg.engine_version, runner)
+    db = EphemeralDatabase(cfg.engine, cfg.engine_version, runner, image=cfg.engine_image)
     target = db.start()
     try:
         _apply_all(cfg, target, runner, cfg.steps)
@@ -178,7 +181,8 @@ def cmd_lint(args: argparse.Namespace, runner: Runner) -> int:
     nonce = secrets.token_hex(8)
     with _base_tree(runner, cfg.root, args.base) as base_root:
         db = EphemeralDatabase(
-            cfg.engine, cfg.engine_version, runner, server_args=trace.SERVER_ARGS[cfg.engine]
+            cfg.engine, cfg.engine_version, runner,
+            server_args=trace.SERVER_ARGS[cfg.engine], image=cfg.engine_image,
         )
         target = db.start()
         try:
@@ -232,7 +236,7 @@ def cmd_drift(args: argparse.Namespace, runner: Runner) -> int:
     target = _target_from_env(args.target_env, runner)
     if target.engine != cfg.engine:
         raise ConfigError(f"alvo e {target.engine}, mas a config usa {cfg.engine}")
-    db = EphemeralDatabase(cfg.engine, cfg.engine_version, runner)
+    db = EphemeralDatabase(cfg.engine, cfg.engine_version, runner, image=cfg.engine_image)
     baseline = db.start()
     try:
         _apply_all(cfg, baseline, runner, cfg.steps)

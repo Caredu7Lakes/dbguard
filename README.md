@@ -58,6 +58,12 @@ Decisoes tecnicas:
   `127.0.0.1`. O mesmo passo roda no CI e na maquina do desenvolvedor.
 - **Segredos fora da linha de comando.** Senhas vao para containers por variavel de
   ambiente (`-e NOME`, sem valor no argv) e sao mascaradas no log.
+- **Extensoes do banco.** `engine_image` troca a imagem do banco efemero por uma derivada
+  da oficial (ex.: `pgvector/pgvector:pg16`, `postgis/postgis:16-3.5`), mantendo variaveis,
+  entrypoint e clientes; sem ela, a imagem e `postgres|mysql|mssql:<engine_version>`.
+- **SQL Server com `QUOTED_IDENTIFIER ON`.** Todo `sqlcmd` roda com `-I`, como os drivers
+  ODBC/JDBC das aplicacoes (o `sqlcmd` ODBC liga `OFF` por padrao); metodos XML, indices
+  filtrados e indices em coluna computada exigem `ON`.
 - **Drift sem dependencia paga.** `pg_dump --schema-only`, `mysqldump --no-data` e
   catalogo `sys.*` do SQL Server, normalizados (remocao de `SET`, `\restrict`,
   `AUTO_INCREMENT`, `DEFINER` e nomes autogerados `PK__...__HASH`).

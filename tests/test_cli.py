@@ -241,3 +241,17 @@ def test_lint_writes_json_report(tmp_path, fake):
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["blocking"] == 1
     assert data["findings"][0]["rule"] == "delete-sem-where" and data["findings"][0]["obj"] == "pedido"
+
+
+def test_lint_passes_engine_image_to_ephemeral_database(tmp_path, fake, monkeypatch):
+    seen = {}
+    original = FakeDb.__init__
+
+    def spy(self, engine, version, runner, **kwargs):
+        seen.update(kwargs)
+        original(self, engine, version, runner, **kwargs)
+
+    monkeypatch.setattr(FakeDb, "__init__", spy)
+    cfg = write_repo(tmp_path, "engine_image: pgvector/pgvector:pg16\n")
+    main(["-q", "-c", cfg, "lint"])
+    assert seen["image"] == "pgvector/pgvector:pg16"
