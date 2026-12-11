@@ -7,7 +7,7 @@ import shlex
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote, urlencode
 
-from dbguard.clients import run_sql_file
+from dbguard.clients import mount_args, run_sql_file
 from dbguard.config import Step
 from dbguard.engines import Connection, Target
 from dbguard.runner import Runner
@@ -179,7 +179,7 @@ def apply_step(
         args = ["docker", "run", "--rm"]
         if conn.network:
             args += ["--network", conn.network]
-        args += ["-v", f"{root}:/work", "-w", ctx["workdir"]]
+        args += [*mount_args(root), "-w", ctx["workdir"]]
         for key in env:
             args += ["-e", key]
         args += [step.image or tool.image, *command]

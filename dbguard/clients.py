@@ -5,6 +5,9 @@ Assim o usuario nao precisa instalar cliente nenhum: so o Docker.
 
 from __future__ import annotations
 
+import os
+import stat
+import sys
 from pathlib import Path
 
 from dbguard.engines import Connection, image_for
@@ -13,12 +16,38 @@ from dbguard.runner import Result, Runner
 SQLCMD = "/opt/mssql-tools18/bin/sqlcmd"
 
 
+_WARNED: set[str] = set()
+
+
+def mount_args(root: Path) -> list[str]:
+    """Monta `root` em /work. Avisa (sem bloquear) se a pasta nao e legivel por outros usuarios.
+
+    Imagens que rodam sem root (SQL Server = usuario mssql, Liquibase...) so leem a pasta
+    montada se ela tiver o+rx; sem isso o cliente falha com mensagem obscura
+    (ex.: sqlcmd "Invalid filename"). Imagens que rodam como root leem de qualquer forma.
+    """
+    path = str(root)
+    if os.name == "posix" and path not in _WARNED:
+        try:
+            mode = stat.S_IMODE(Path(root).stat().st_mode)
+        except OSError:
+            mode = 0o755
+        if mode & 0o005 != 0o005:
+            _WARNED.add(path)
+            print(
+                f"[dbguard] aviso: {path} tem permissao {oct(mode)}; imagens que rodam sem root "
+                "(SQL Server, Liquibase) nao conseguem ler a pasta. Use chmod o+rx se o passo falhar.",
+                file=sys.stderr,
+            )
+    return ["-v", f"{path}:/work"]
+
+
 def _docker_prefix(conn: Connection, mount_root: Path | None) -> list[str]:
     args = ["docker", "run", "--rm", "-i"]
     if conn.network:
         args += ["--network", conn.network]
     if mount_root is not None:
-        args += ["-v", f"{mount_root}:/work"]
+        args += mount_args(mount_root)
     return args
 
 

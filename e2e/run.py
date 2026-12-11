@@ -84,6 +84,9 @@ def main(argv: list[str] | None = None) -> int:
     expected = json.loads((HERE / args.engine / "expected.json").read_text(encoding="utf-8"))
     with tempfile.TemporaryDirectory(prefix="dbguard-e2e-") as tmp:
         root = Path(tmp)
+        # TemporaryDirectory nasce com 0700; um checkout real (CI, git clone) tem 0755.
+        # Sem isso, imagens que rodam sem root (SQL Server) nao leem a pasta montada.
+        root.chmod(0o755)
         build_repo(args.engine, args.tool, root)
         proc = subprocess.run(
             [sys.executable, "-m", "dbguard", "lint", "--base", "main",

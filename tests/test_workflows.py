@@ -108,3 +108,22 @@ def test_artifact_majors_are_compatible_pair():
     text = (ROOT / ".github" / "workflows" / "db-pr.yml").read_text(encoding="utf-8")
     # download v8 deixou de descompactar; o par v6/v7 mantem o comportamento do v4
     assert "actions/upload-artifact@v6" in text and "actions/download-artifact@v7" in text
+
+
+def test_e2e_repo_is_world_readable_like_a_real_checkout(monkeypatch, tmp_path):
+    import os
+    import stat
+    import subprocess
+
+    e2e = _e2e()
+    seen = {}
+
+    def fake_run(args, cwd=None, **kwargs):
+        seen["mode"] = stat.S_IMODE(os.stat(cwd).st_mode)
+        return subprocess.CompletedProcess(args, 3)
+
+    monkeypatch.setattr(e2e.subprocess, "run", fake_run)
+    monkeypatch.setattr(e2e, "build_repo", lambda engine, tool, root: None)
+    assert e2e.main(["--engine", "sqlserver", "--tool", "sql-scripts"]) == 1
+    if os.name == "posix":
+        assert seen["mode"] & 0o005 == 0o005
