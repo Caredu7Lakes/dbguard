@@ -86,10 +86,12 @@ def _pg_version(engine_version: str | None) -> str | None:
     return match.group(1) if match else None
 
 
-def _apply_all(cfg: Config, target: Target, runner: Runner, steps: tuple[Step, ...]) -> None:
+def _apply_all(
+    cfg: Config, target: Target, runner: Runner, steps: tuple[Step, ...], base_root: Path | None = None
+) -> None:
     for i, step in enumerate(steps, 1):
         print(f"[dbguard] passo {i}/{len(steps)}: {step.tool.name} ({step.path})", file=sys.stderr)
-        apply_step(step, target, runner, cfg.root, cfg.engine_version)
+        apply_step(step, target, runner, cfg.root, cfg.engine_version, base_root=base_root)
 
 
 def _run_tests(cfg: Config, target: Target, runner: Runner) -> None:
@@ -199,7 +201,7 @@ def cmd_lint(args: argparse.Namespace, runner: Runner) -> int:
             before = snapshot.take(db)
             db.exec_sql(trace.marker(nonce, "begin-b"))
             print("[dbguard] fase B: migracoes do PR", file=sys.stderr)
-            _apply_all(cfg, target, runner, cfg.steps)
+            _apply_all(cfg, target, runner, cfg.steps, base_root=base_root)
             db.exec_sql(trace.marker(nonce, "end-b"))
             after = snapshot.take(db)
             windows = trace.collect(db, nonce)

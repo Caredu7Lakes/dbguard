@@ -12,9 +12,9 @@ permissions:
 
 jobs:
   dbguard:
-    uses: Caredu7Lakes/dbguard/.github/workflows/db-drift.yml@v0.2.0
+    uses: Caredu7Lakes/dbguard/.github/workflows/db-drift.yml@v0.2.1
     with:
       config: dbguard.yml
-      dbguard-ref: v0.2.0
+      dbguard-ref: v0.2.1
       # environment: production   # so com GitHub Pro/Team/Enterprise (repo privado) ou repo publico
     secrets: inherit

@@ -102,8 +102,9 @@ Decisoes tecnicas:
 Limitacoes conhecidas: DML dentro de blocos `DO`, funcoes ou procedures nao aparece no
 log de comandos de nivel superior (o comando e listado como "nao estruturado", sem
 bloquear); riscos que dependem de dados (ex.: SET NOT NULL) sao avisos, porque o banco
-efemero esta vazio; `sql-scripts` reaplica todos os arquivos (mesma semantica do
-`migrate`), entao os scripts precisam ser idempotentes; a captura no SQL Server exige
+efemero esta vazio; `sql-scripts` aplica todos os arquivos num banco novo (verify e
+drift); no lint, a fase B so roda os arquivos novos ou alterados pelo PR (os identicos
+a base ja rodaram na fase A), entao scripts antigos nao precisam ser idempotentes; a captura no SQL Server exige
 2017+; CodeQL em repositorio privado exige GitHub Advanced Security; a versao do
 `pg_dump` (`engine_version`) precisa ser igual ou maior que a do servidor de producao.
 

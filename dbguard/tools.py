@@ -151,9 +151,25 @@ def sql_files(root: Path, rel_dir: str) -> list[str]:
     return [p.relative_to(root).as_posix() for p in files]
 
 
+def unchanged_since_base(root: Path, base_root: Path | None, rel: str) -> bool:
+    """True quando o arquivo existe identico na base (ja aplicado na fase A)."""
+    if base_root is None:
+        return False
+    base_file = base_root / rel
+    return base_file.is_file() and base_file.read_bytes() == (root / rel).read_bytes()
+
+
 def apply_step(
-    step: Step, target: Target, runner: Runner, root: Path, engine_version: str | None
+    step: Step,
+    target: Target,
+    runner: Runner,
+    root: Path,
+    engine_version: str | None,
+    base_root: Path | None = None,
 ) -> None:
+    """Aplica um passo. `base_root` (fase B do lint): no sql-scripts, arquivos identicos
+    aos da base ja foram aplicados na fase A e nao sao reexecutados; so os novos ou
+    alterados pelo PR rodam, como num deploy incremental."""
     tool = step.tool
     host_workdir = root / step.workdir
     for cmd in step.setup:
@@ -164,7 +180,10 @@ def apply_step(
         files = sql_files(root, step.path)
         if not files:
             print(f"[dbguard] nenhum .sql em {step.path}; passo ignorado")
-        for rel in files:
+        pending = [rel for rel in files if not unchanged_since_base(root, base_root, rel)]
+        if len(pending) < len(files):
+            print(f"[dbguard] {len(files) - len(pending)} arquivo(s) sem mudanca desde a base: ja aplicados na fase A")
+        for rel in pending:
             run_sql_file(runner, target.engine, engine_version, conn, root, rel)
         return
 

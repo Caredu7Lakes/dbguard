@@ -74,10 +74,10 @@ def fake(monkeypatch):
     calls = []
     phases = {"base": [], "change": []}
 
-    def apply_all(cfg, target, runner, steps):
+    def apply_all(cfg, target, runner, steps, base_root=None):
         db = FakeDb.instances[-1]
         phase = "base" if cfg.root != FakeDb.root else "change"
-        calls.append((phase, cfg.root, tuple(s.path for s in steps)))
+        calls.append((phase, cfg.root, tuple(s.path for s in steps), base_root))
         db.log.extend(phases[phase])
 
     monkeypatch.setattr(cli, "EphemeralDatabase", FakeDb)
@@ -176,6 +176,8 @@ def test_lint_with_base_runs_phase_a_in_worktree_and_cleans_up(tmp_path, fake):
     assert base_call[0] == "base" and base_call[1] != repo.resolve()
     assert base_call[2] == ("migrations",)  # 'novos' nao existe na base
     assert change_call[2] == ("migrations", "novos")
+    assert base_call[3] is None  # fase A aplica tudo
+    assert change_call[3] == base_call[1]  # fase B pula o que ja estava identico na base
     listing = subprocess.run(["git", "worktree", "list"], cwd=repo, capture_output=True, text=True).stdout
     assert len(listing.strip().splitlines()) == 1
 
