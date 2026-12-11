@@ -127,3 +127,34 @@ def test_e2e_repo_is_world_readable_like_a_real_checkout(monkeypatch, tmp_path):
     assert e2e.main(["--engine", "sqlserver", "--tool", "sql-scripts"]) == 1
     if os.name == "posix":
         assert seen["mode"] & 0o005 == 0o005
+
+
+def test_drift_uses_repository_secret_by_default_and_environment_when_given():
+    data = load(ROOT / ".github" / "workflows" / "db-drift.yml")
+    env_input = triggers(data)["workflow_call"]["inputs"]["environment"]
+    assert env_input["default"] == ""  # plano Free: segredo do repositorio
+    repo_job, env_job = data["jobs"]["drift"], data["jobs"]["drift-env"]
+    assert repo_job["if"] == "inputs.environment == ''"
+    assert env_job["if"] == "inputs.environment != ''"
+    assert "environment" not in repo_job
+    assert env_job["environment"] == "${{ inputs.environment }}"
+    assert repo_job["steps"] == env_job["steps"] and repo_job["permissions"] == env_job["permissions"]
+
+
+def test_drift_fails_fast_without_target_secret():
+    steps = load(ROOT / ".github" / "workflows" / "db-drift.yml")["jobs"]["drift"]["steps"]
+    script = next(s for s in steps if s.get("id") == "drift")["run"]
+    assert script.index('-z "$DBGUARD_TARGET_URL"') < script.index("dbguard -c")
+
+
+def test_example_drift_works_on_free_plan():
+    job = load(ROOT / "examples" / "caller-drift.yml")["jobs"]["dbguard"]
+    assert "environment" not in job["with"] and job["secrets"] == "inherit"
+
+
+def test_package_version_matches_example_tags():
+    from dbguard import __version__
+
+    for name in ("caller-pr.yml", "caller-drift.yml"):
+        tag = load(ROOT / "examples" / name)["jobs"]["dbguard"]["uses"].rsplit("@", 1)[1]
+        assert tag == f"v{__version__}"
